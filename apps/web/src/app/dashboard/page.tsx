@@ -19,6 +19,7 @@ import { Zap, Award, Leaf, TrendingUp, Download } from 'lucide-react'
 import { StatCardSkeleton, ChartSkeleton, TableRowSkeleton } from '@/components/skeleton'
 import { useState, useMemo } from 'react'
 import { useRealtimeReadings } from '@/hooks/use-realtime-readings'
+import { ServiceAlert } from '@/components/service-alert'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -208,6 +209,7 @@ export default function DashboardPage() {
   return (
     <WalletGate>
     <div className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mb-4"><ServiceAlert /></div>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Analytics</h1>
