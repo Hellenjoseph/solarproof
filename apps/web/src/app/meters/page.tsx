@@ -5,6 +5,8 @@ import { WalletGate } from '@/components/wallet-gate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { PlusCircle, ShieldOff } from 'lucide-react'
 import { CopyableText } from '@/components/copy-button'
+import { useToast } from '@/components/ToastProvider'
+import { apiFetch } from '@/lib/api-error'
 
 interface Meter {
   id: string
@@ -19,8 +21,7 @@ interface Meter {
 }
 
 async function fetchMeters(): Promise<Meter[]> {
-  const res = await fetch('/api/meters')
-  if (!res.ok) throw new Error('Failed to load meters')
+  const res = await apiFetch('/api/meters')
   return res.json()
 }
 
@@ -31,27 +32,23 @@ async function registerMeter(body: {
   meter_group?: string
   tags?: string[]
 }): Promise<Meter> {
-  const res = await fetch('/api/meters', {
+  const res = await apiFetch('/api/meters', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.error ?? 'Registration failed')
-  }
   return res.json()
 }
 
 async function revokeMeter(id: string): Promise<void> {
-  const res = await fetch(`/api/meters/${id}/revoke`, { method: 'PATCH' })
-  if (!res.ok) throw new Error('Revoke failed')
+  await apiFetch(`/api/meters/${id}/revoke`, { method: 'PATCH' })
 }
 
 // ---------------------------------------------------------------------------
 // Register form
 // ---------------------------------------------------------------------------
 function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
+  const { pushToast } = useToast()
   const [form, setForm] = useState({
     name: '',
     serial_number: '',
@@ -59,7 +56,6 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
     meter_group: '',
     tags: '',
   })
-  const [error, setError] = useState('')
 
   const mutation = useMutation({
     mutationFn: (data: typeof form) =>
@@ -74,22 +70,15 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         meter_group: data.meter_group || undefined,
       }),
     onSuccess: () => {
-      setForm({
-        name: '',
-        serial_number: '',
-        pubkey_hex: '',
-        meter_group: '',
-        tags: '',
-      })
-      setError('')
+      setForm({ name: '', serial_number: '', pubkey_hex: '', meter_group: '', tags: '' })
+      pushToast({ variant: 'success', title: 'Meter registered', description: 'The new meter is now active.' })
       onSuccess()
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error) => pushToast({ variant: 'error', title: 'Registration failed', description: err.message }),
   })
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setError('')
     mutation.mutate(form)
   }
 
@@ -102,12 +91,6 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
       <h2 className="mb-4 text-base font-semibold text-gray-900 dark:text-gray-100">
         Register new meter
       </h2>
-
-      {error && (
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400">
-          {error}
-        </div>
-      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
@@ -199,12 +182,6 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
           />
         </div>
       </div>
-
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
 
       <button
         type="submit"
@@ -323,6 +300,7 @@ function RevokeDialog({
 // ---------------------------------------------------------------------------
 export default function MetersPage() {
   const qc = useQueryClient()
+  const { pushToast } = useToast()
   const [revokeTarget, setRevokeTarget] = useState<Meter | null>(null)
 
   const { data: meters, isLoading, error } = useQuery({
@@ -335,7 +313,9 @@ export default function MetersPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['meters'] })
       setRevokeTarget(null)
+      pushToast({ variant: 'success', title: 'Meter revoked', description: 'The meter has been deactivated.' })
     },
+    onError: (err: Error) => pushToast({ variant: 'error', title: 'Revoke failed', description: err.message }),
   })
 
   return (
@@ -349,7 +329,7 @@ export default function MetersPage() {
 
       {error && (
         <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">
-          Failed to load meters.
+          Failed to load meters. Please try again.
         </p>
       )}
 
