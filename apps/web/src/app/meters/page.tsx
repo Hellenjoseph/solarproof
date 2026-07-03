@@ -5,6 +5,8 @@ import { WalletGate } from '@/components/wallet-gate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { PlusCircle, ShieldOff } from 'lucide-react'
 import { CopyableText } from '@/components/copy-button'
+import { useToast } from '@/components/ToastProvider'
+import { apiFetch } from '@/lib/api-error'
 
 interface Meter {
   id: string
@@ -19,8 +21,7 @@ interface Meter {
 }
 
 async function fetchMeters(): Promise<Meter[]> {
-  const res = await fetch('/api/meters')
-  if (!res.ok) throw new Error('Failed to load meters')
+  const res = await apiFetch('/api/meters')
   return res.json()
 }
 
@@ -31,21 +32,16 @@ async function registerMeter(body: {
   meter_group?: string
   tags?: string[]
 }): Promise<Meter> {
-  const res = await fetch('/api/meters', {
+  const res = await apiFetch('/api/meters', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.error ?? 'Registration failed')
-  }
   return res.json()
 }
 
 async function revokeMeter(id: string): Promise<void> {
-  const res = await fetch(`/api/meters/${id}/revoke`, { method: 'PATCH' })
-  if (!res.ok) throw new Error('Revoke failed')
+  await apiFetch(`/api/meters/${id}/revoke`, { method: 'PATCH' })
 }
 
 // ---------------------------------------------------------------------------
@@ -441,6 +437,7 @@ function RevokeDialog({
 // ---------------------------------------------------------------------------
 export default function MetersPage() {
   const qc = useQueryClient()
+  const { pushToast } = useToast()
   const [revokeTarget, setRevokeTarget] = useState<Meter | null>(null)
 
   const { data: meters, isLoading, error } = useQuery({
@@ -453,7 +450,9 @@ export default function MetersPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['meters'] })
       setRevokeTarget(null)
+      pushToast({ variant: 'success', title: 'Meter revoked', description: 'The meter has been deactivated.' })
     },
+    onError: (err: Error) => pushToast({ variant: 'error', title: 'Revoke failed', description: err.message }),
   })
 
   return (
